@@ -1,34 +1,42 @@
 package TP4;
+
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetSocketAddress;
+import java.util.HashSet;
+import java.util.Set;
 
 public class Serveur {
 
     public static void main(String[] args) {
-        final int PORT = 1234;
 
-        try {
-            InetSocketAddress serverAddress = new InetSocketAddress( PORT);
-            DatagramSocket socket = new DatagramSocket(serverAddress);
-            System.out.println("Serveur UDP démarré sur le port " + PORT );
+        Set<InetSocketAddress> clients = new HashSet<>();
+
+        try (DatagramSocket socket = new DatagramSocket(new InetSocketAddress(1234))) {
+            System.out.println("Serveur UDP démarré sur le port " + 1234);
 
             byte[] buffer = new byte[1024];
 
             while (true) {
-                // Préparation du paquet pour la réception
                 DatagramPacket packet = new DatagramPacket(buffer, buffer.length);
-
-                // Réception du message
                 socket.receive(packet);
 
-                // Extraction du message reçu
                 String message = new String(packet.getData(), 0, packet.getLength());
-                String clientIP = packet.getAddress().getHostAddress();
-                int clientPort = packet.getPort();
+                InetSocketAddress senderAddress = new InetSocketAddress(packet.getAddress(), packet.getPort());
 
-                // Affichage du message avec les infos du client
-                System.out.println("Message reçu de " + clientIP + ":" + clientPort + " → " + message);
+                // Ajouter le client à la liste s’il n’y est pas déjà
+                clients.add(senderAddress);
+
+                System.out.println("Message reçu de " + senderAddress + " -> " + message);
+
+                // Diffuser le message à tous les autres clients
+                for (InetSocketAddress client : clients) {
+                    if (!client.equals(senderAddress)) {
+                        byte[] msgData = message.getBytes();
+                        DatagramPacket outPacket = new DatagramPacket(msgData, msgData.length, client);
+                        socket.send(outPacket);
+                    }
+                }
             }
 
         } catch (Exception e) {
